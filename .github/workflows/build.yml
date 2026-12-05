@@ -1,0 +1,60 @@
+name: Build AML mod
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: sdkmanager "ndk;27.2.12479018"
+
+      - name: Build with ndk-build
+        run: |
+          "$ANDROID_HOME/ndk/27.2.12479018/ndk-build" \
+            NDK_PROJECT_PATH=. \
+            APP_BUILD_SCRIPT=./Android.mk \
+            NDK_APPLICATION_MK=./Application.mk \
+            NDK_DEBUG=0 -j4
+          ls -la libs/armeabi-v7a/ libs/arm64-v8a/
+
+      - name: Upload libs
+        uses: actions/upload-artifact@v4
+        with:
+          name: NoTrainDerailment-libs
+          path: |
+            libs/armeabi-v7a/libNoTrainDerailment.so
+            libs/arm64-v8a/libNoTrainDerailment64.so
+          if-no-files-found: error
+
+      - name: Release
+        uses: ncipollo/release-action@v1
+        with:
+          tag: v1.0.0
+          name: No Train Derailment v1.0.0 (AML)
+          body: |
+            Mod AML untuk GTA:SA Android — kereta tidak akan anjlok.
+
+            **Install:**
+            - GTA:SA v2.10 (64-bit): copy `libNoTrainDerailment64.so` ke folder `mods/` di `Android/data/com.rockstargames.gtasa/`
+            - GTA:SA v2.00 (32-bit): copy `libNoTrainDerailment.so` ke folder yang sama
+
+            **Cara kerja:** hook `CTrain::IsInTunnel` (selalu true) + patch NOP di `libGTASA.so` + wrapper `CTrain::ProcessControl`.
+          artifacts: libs/armeabi-v7a/libNoTrainDerailment.so,libs/arm64-v8a/libNoTrainDerailment64.so
+          allowUpdates: true
+          makeLatest: true
